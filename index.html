@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Remedial Bahasa Inggris - XTJKT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { user-select: none; -webkit-user-select: none; }
+        .correct-anim { animation: pulseGreen 0.5s; }
+        .wrong-anim { animation: shake 0.5s; }
+        @keyframes pulseGreen { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 100% { transform: translateX(0); } }
+        
+        /* Animasi Timer Berdenyut saat < 10 detik */
+        .timer-danger { animation: pulseRed 1s infinite; color: #dc2626; font-weight: bold; }
+        @keyframes pulseRed { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800">
+
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md border-t-4 border-blue-600">
+            <h1 class="text-2xl font-bold mb-1 text-center text-gray-800">Remedial Bahasa Inggris</h1>
+            <p class="text-center text-gray-500 mb-6 text-sm">Kelas X TJKT - Edisi Perbaikan</p>
+            
+            <div class="space-y-4">
+                <input type="text" id="input-nama" class="w-full border-gray-300 border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nama Lengkap">
+                <select id="input-kelas" class="w-full border-gray-300 border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                    <option value="">Pilih Kelas...</option>
+                    <option value="X TJKT 1">X TJKT 1</option>
+                    <option value="X TJKT 2">X TJKT 2</option>
+                </select>
+                <div class="bg-yellow-50 p-3 rounded-lg text-xs text-yellow-800 border border-yellow-200">
+                    <strong>ATURAN REMEDIAL:</strong><br>
+                    - Setiap soal memiliki waktu <strong>30 detik</strong>.<br>
+                    - Jika waktu habis, soal dianggap salah.<br>
+                    - Fokus dan jangan panik.
+                </div>
+                <button onclick="startExam()" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition shadow-lg">MULAI (FULLSCREEN)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="exam-screen" class="hidden min-h-screen flex flex-col max-w-2xl mx-auto bg-white shadow-xl">
+        <div class="bg-white border-b p-4 flex justify-between items-center sticky top-0 z-20 shadow-sm">
+            <div class="text-sm font-semibold text-gray-500">
+                Soal <span id="q-number" class="text-blue-600 text-lg">1</span>/<span id="q-total">20</span>
+            </div>
+            
+            <div class="flex items-center gap-2 bg-gray-100 px-3 py-1 rounded-full border">
+                <span>⏱️</span>
+                <span id="timer-display" class="font-mono text-lg font-bold text-gray-700">30</span>s
+            </div>
+
+            <div class="font-bold text-gray-700">Skor: <span id="current-score" class="text-green-600">0</span></div>
+        </div>
+
+        <div class="flex-1 p-6 overflow-y-auto pb-20">
+            <div id="question-container" class="space-y-6">
+                <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 relative overflow-hidden">
+                    <div id="time-bar" class="absolute top-0 left-0 h-1 bg-blue-500 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+                    <p id="question-text" class="text-lg font-medium leading-relaxed text-gray-800 pt-2">Loading...</p>
+                </div>
+                
+                <div id="options-container" class="space-y-3"></div>
+                
+                <div id="explanation-box" class="hidden mt-4 p-4 rounded-lg border bg-gray-50">
+                    <h3 class="font-bold text-sm mb-1" id="feedback-title">PENJELASAN:</h3>
+                    <p id="feedback-text" class="text-sm text-gray-600 leading-relaxed"></p>
+                    <button onclick="nextQuestion()" id="btn-next" class="mt-4 w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 transition">Lanjut →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loading-overlay" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
+        <div class="bg-white p-6 rounded-lg text-center shadow-xl max-w-sm mx-4">
+            <h2 class="text-xl font-bold mb-2">Mengirim Data...</h2>
+            <p>Jangan tutup halaman ini.</p>
+        </div>
+    </div>
+
+    <script>
+        // --- GANTI URL DI BAWAH INI SETELAH DEPLOY DI GOOGLE SCRIPT ---
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwp2W84d9J77ib5I8tRyosjN0npueoqC4DfcemMEWA9jlVCi_jP0aIdcCMrm2ofj8w/exec'; 
+
+        const questions = [
+            {
+                q: "1. Andi ____ a network engineer at PT Telkom.",
+                opts: ["am", "is", "are", "do"],
+                ans: 1, 
+                exp: "Subjek 'Andi' sama dengan 'He'. Pasangan To Be untuk He adalah IS." 
+            },
+            {
+                q: "2. My computer ____ working properly today. (Negative form)",
+                opts: ["isn't", "aren't", "don't", "doesn't"],
+                ans: 0, 
+                exp: "Subjek 'My computer' (It) gunakan IS NOT (Isn't). Jangan pakai Don't karena tidak ada kata kerja aksi." 
+            },
+            {
+                q: "3. ____ she a programmer?",
+                opts: ["Do", "Does", "Is", "Are"],
+                ans: 2, 
+                exp: "Menanyakan PROFESI (status) pakai TO BE. Pasangan 'She' adalah IS." 
+            },
+            {
+                q: "4. I ____ like playing mobile games. (Auxiliary Verb)",
+                opts: ["am", "is", "are", "do"],
+                ans: 3, 
+                exp: "'Like' adalah kata kerja (verb). Untuk subjek 'I', kata bantunya adalah DO." 
+            },
+            {
+                q: "5. He ____ use iPhone, he prefers Android. (Negative)",
+                opts: ["don't", "doesn't", "isn't", "aren't"],
+                ans: 1, 
+                exp: "'Use' adalah kata kerja. Subjek 'He' negatif menggunakan DOES NOT (Doesn't)." 
+            },
+            {
+                q: "6. Text: \"Hi, I'm Bella. I use internet every day.\" Does Bella use the internet?",
+                opts: ["Yes, she do.", "Yes, she does.", "No, she doesn't.", "Yes, she is."],
+                ans: 1, 
+                exp: "Pertanyaan 'Does', jawabannya 'Yes, she does'." 
+            },
+            {
+                q: "7. \"What phone ____ you use?\"",
+                opts: ["is", "are", "do", "does"],
+                ans: 2, 
+                exp: "Subjek 'YOU', Kata kerja 'USE'. Gunakan DO." 
+            },
+            {
+                q: "8. Apa arti 'Developer' dalam dunia IT?",
+                opts: ["Orang yang memperbaiki kabel", "Orang yang membuat program/aplikasi", "Orang yang menjual pulsa", "Orang yang menjadi admin grup"],
+                ans: 1, 
+                exp: "Developer = Pengembang (pembuat software/aplikasi)." 
+            },
+            {
+                q: "9. Mana kalimat tanya yang benar?",
+                opts: ["Do you like gaming?", "Are you like gaming?", "You like gaming?", "Does you like gaming?"],
+                ans: 0, 
+                exp: "Rumus: DO + Subjek + Verb? (Do you like...?)." 
+            },
+            {
+                q: "10. Rico works as an IT Support Specialist. What is his job?",
+                opts: ["Teacher", "IT Support Specialist", "Chef", "Driver"],
+                ans: 1, 
+                exp: "Jelas tertulis: 'works as an IT Support Specialist'." 
+            },
+            {
+                q: "11. \"They study networking.\" Kata kerja (Verb) kalimat ini adalah...",
+                opts: ["They", "Study", "Networking", "Are"],
+                ans: 1, 
+                exp: "Study (Belajar) adalah kata kerjanya." 
+            },
+            {
+                q: "12. Teks: \"Software developers create apps.\" Apa tugas mereka?",
+                opts: ["Repairing hardware", "Creating apps", "Selling computers", "Cleaning office"],
+                ans: 1, 
+                exp: "Create apps = Membuat aplikasi." 
+            },
+            {
+                q: "13. Problem: \"Wifi not working.\" Solution: \"Restart router.\" Apa solusinya?",
+                opts: ["Buy new laptop", "Restart router", "Install antivirus", "Delete apps"],
+                ans: 1, 
+                exp: "Solusi di teks: Restart router." 
+            },
+            {
+                q: "14. Peminat: Software (85%), Network (50%). Mana yang lebih tinggi?",
+                opts: ["Network", "Software", "Sama", "Tidak ada"],
+                ans: 1, 
+                exp: "85% (Software) lebih tinggi dari 50%." 
+            },
+            {
+                q: "15. Ubah ke tanya: \"She works here.\"",
+                opts: ["Do she work here?", "Does she work here?", "Is she work here?", "Are she work here?"],
+                ans: 1, 
+                exp: "Subjek 'She' bertemu kata kerja -> Gunakan DOES." 
+            },
+            {
+                q: "16. Network Engineer (5jt) vs Cybersecurity (8jt). Mana gaji lebih tinggi?",
+                opts: ["Network Engineer", "Cybersecurity", "Sama", "Tidak tahu"],
+                ans: 1, 
+                exp: "8 juta lebih besar dari 5 juta (Cybersecurity)." 
+            },
+            {
+                q: "17. \"This app ____ useful.\" (Aplikasi ini berguna).",
+                opts: ["is", "are", "do", "does"],
+                ans: 0, 
+                exp: "'Useful' adalah Sifat (Adjective). Gunakan IS." 
+            },
+            {
+                q: "18. Mengapa bahasa Inggris penting di IT?",
+                opts: ["Untuk main game", "Untuk komunikasi global", "Supaya keren", "Tidak penting"],
+                ans: 1, 
+                exp: "Untuk komunikasi dengan tim internasional dan baca dokumentasi." 
+            },
+            {
+                q: "19. Kalimat negatif yang BENAR?",
+                opts: ["He don't like games.", "He doesn't like games.", "He isn't like games.", "He not like games."],
+                ans: 1, 
+                exp: "He pasangannya DOESN'T (He doesn't like...)." 
+            },
+            {
+                q: "20. Kesimpulan: Siswa TJKT perlu Bahasa Inggris?",
+                opts: ["Tidak", "Hanya manajer", "Ya, penting untuk karir", "Mungkin"],
+                ans: 2, 
+                exp: "Sangat penting untuk karir dan skill teknis." 
+            }
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+        let studentData = {};
+        let violations = 0;
+        let isFinished = false;
+        
+        // VARIABLE TIMER
+        let timeLeft = 30;
+        let timerInterval;
+
+        // SECURITY
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden || isFinished) return;
+            violations++;
+            document.title = `⚠️ KEMBALI! (${violations})`;
+            if(violations >= 3) alert("PERINGATAN: Fokus pada remedial! Jangan buka tab lain.");
+        });
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        function startExam() {
+            const nama = document.getElementById('input-nama').value;
+            const kelas = document.getElementById('input-kelas').value;
+            if(!nama || !kelas) return alert("Isi nama dan kelas dulu ya!");
+
+            studentData = { nama, kelas };
+            document.documentElement.requestFullscreen().catch(()=>{});
+            
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('exam-screen').classList.remove('hidden');
+            document.getElementById('q-total').innerText = questions.length;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if(currentQ >= questions.length) return finishExam();
+
+            // RESET TIMER
+            clearInterval(timerInterval);
+            timeLeft = 30; 
+            updateTimerDisplay();
+            startTimer();
+
+            const q = questions[currentQ];
+            document.getElementById('q-number').innerText = currentQ + 1;
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('explanation-box').classList.add('hidden');
+            
+            const optsDiv = document.getElementById('options-container');
+            optsDiv.innerHTML = '';
+
+            q.opts.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 rounded-lg border border-gray-200 hover:bg-blue-50 transition bg-white text-gray-700";
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(btn, idx);
+                optsDiv.appendChild(btn);
+            });
+        }
+
+        // --- FUNGSI TIMER ---
+        function startTimer() {
+            const timerDisplay = document.getElementById('timer-display');
+            const timeBar = document.getElementById('time-bar');
+            
+            timerDisplay.classList.remove('timer-danger');
+            timeBar.classList.remove('bg-red-500');
+            timeBar.classList.add('bg-blue-500');
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+
+                // Update Progress Bar Width
+                const percentage = (timeLeft / 30) * 100;
+                timeBar.style.width = percentage + "%";
+
+                // Visual Warning jika < 10 detik
+                if (timeLeft <= 10) {
+                    timerDisplay.classList.add('timer-danger');
+                    timeBar.classList.remove('bg-blue-500');
+                    timeBar.classList.add('bg-red-500');
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timeIsUp();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer-display').innerText = timeLeft < 10 ? "0" + timeLeft : timeLeft;
+        }
+
+        function timeIsUp() {
+            // Jika waktu habis, anggap salah otomatis
+            const parent = document.getElementById('options-container');
+            const buttons = parent.getElementsByTagName('button');
+            for(let b of buttons) b.disabled = true;
+
+            document.getElementById('feedback-title').innerText = "⏰ WAKTU HABIS!";
+            document.getElementById('feedback-title').className = "font-bold text-sm mb-1 text-red-700";
+            
+            // Tampilkan jawaban benar
+            const q = questions[currentQ];
+            buttons[q.ans].className = "w-full text-left p-4 rounded-lg border border-green-300 bg-green-50 text-gray-500 font-bold";
+            buttons[q.ans].innerHTML += ' (Jawaban Benar)';
+
+            // Tampilkan penjelasan
+            document.getElementById('feedback-text').innerText = q.exp;
+            document.getElementById('explanation-box').classList.remove('hidden');
+            document.getElementById('explanation-box').scrollIntoView({behavior: "smooth"});
+        }
+        // -------------------
+
+        function checkAnswer(btnElement, choiceIdx) {
+            // STOP TIMER KETIKA MENJAWAB
+            clearInterval(timerInterval);
+
+            const parent = document.getElementById('options-container');
+            const buttons = parent.getElementsByTagName('button');
+            for(let b of buttons) b.disabled = true;
+
+            const q = questions[currentQ];
+            const isCorrect = choiceIdx === q.ans;
+            
+            if(isCorrect) {
+                btnElement.className = "w-full text-left p-4 rounded-lg border border-green-500 bg-green-100 text-green-800 font-bold correct-anim";
+                btnElement.innerHTML += ' ✅';
+                score += 5; 
+                document.getElementById('feedback-title').innerText = "✅ BENAR! Bagus.";
+                document.getElementById('feedback-title').className = "font-bold text-sm mb-1 text-green-700";
+            } else {
+                btnElement.className = "w-full text-left p-4 rounded-lg border border-red-500 bg-red-100 text-red-800 font-bold wrong-anim";
+                btnElement.innerHTML += ' ❌';
+                document.getElementById('feedback-title').innerText = "❌ KURANG TEPAT.";
+                document.getElementById('feedback-title').className = "font-bold text-sm mb-1 text-red-700";
+                
+                buttons[q.ans].className = "w-full text-left p-4 rounded-lg border border-green-300 bg-green-50 text-gray-500 opacity-70";
+                buttons[q.ans].innerHTML += ' (Jawaban Benar)';
+            }
+
+            document.getElementById('current-score').innerText = score;
+            document.getElementById('feedback-text').innerText = q.exp;
+            document.getElementById('explanation-box').classList.remove('hidden');
+            document.getElementById('explanation-box').scrollIntoView({behavior: "smooth"});
+        }
+
+        function nextQuestion() {
+            currentQ++;
+            loadQuestion();
+            document.getElementById('question-container').scrollIntoView();
+        }
+
+        function finishExam() {
+            isFinished = true;
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nama: studentData.nama,
+                    kelas: studentData.kelas,
+                    nilai: score,
+                    log_pelanggaran: `Pindah Tab: ${violations}x`
+                })
+            }).then(() => {
+                document.exitFullscreen().catch(()=>{});
+                let pesan = score >= 75 ? "Selamat! Kamu Lulus Remedial." : "Nilai masih dibawah KKM, pelajari lagi ya.";
+                let warna = score >= 75 ? "text-green-600" : "text-red-600";
+
+                document.body.innerHTML = `
+                    <div class="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+                        <div class="bg-white p-8 rounded-lg shadow-xl text-center max-w-md w-full">
+                            <h1 class="text-3xl font-bold text-blue-600 mb-2">Selesai!</h1>
+                            <p class="text-gray-600 mb-4">Data remedial berhasil dikirim.</p>
+                            <div class="bg-gray-100 p-6 rounded-lg mb-6">
+                                <span class="block text-sm text-gray-500">Nilai Akhir Kamu</span>
+                                <span class="block text-5xl font-bold ${warna} my-2">${score}</span>
+                                <span class="block text-sm font-medium text-gray-600">${pesan}</span>
+                            </div>
+                            <button onclick="location.reload()" class="bg-gray-800 text-white px-6 py-2 rounded hover:bg-gray-900">Tutup</button>
+                        </div>
+                    </div>
+                `;
+            }).catch(e => {
+                alert("Gagal kirim data. Cek koneksi internet.");
+                document.getElementById('loading-overlay').classList.add('hidden');
+            });
+        }
+    </script>
+</body>
+</html>
